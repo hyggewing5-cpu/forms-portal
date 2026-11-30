@@ -39,7 +39,7 @@ body{margin:0;background:#e9eef0;color:var(--ink);font-family:'TH Sarabun New','
 .ln b{font-weight:700}
 .f{flex:var(--g) 1 0;min-width:min-content;text-align:center;overflow:hidden;white-space:nowrap;height:1.0973em;line-height:1.0973;margin:0 .08em;position:relative}
 .f::after{content:'';position:absolute;left:0;right:0;bottom:calc(var(--b,3px) - 1px);border-bottom:1.3px dotted #000;pointer-events:none}
-.f.o,.f.m{text-align:left;overflow:visible;min-width:0}.f.m{text-align:right}.f.p{text-align:center}.f.o::after,.f.m::after{display:none}
+.f.o,.f.m{text-align:left;overflow:visible;min-width:0}.f.m{text-align:right}.f.p{text-align:center}.f.l{text-align:left}.f.o::after,.f.m::after{display:none}
 .v{display:inline-block;min-width:1.7em}
 .pb{display:inline-block;width:0;height:0;vertical-align:baseline}
 .rl{flex:var(--g) 1 0;border-bottom:1px solid #000;height:14pt}
@@ -166,7 +166,8 @@ function fill(){
     tv.textContent=thaiV(f.type==='date'?datePart(v,el.dataset.part):v);
     const lz=+el.closest('.ln').dataset.z||16;
     tv.style.fontSize=(f.sz&&Math.abs(f.sz-lz)>0.5)?(f.sz/lz).toFixed(4)+'em':'';
-    el.style.paddingLeft=(el.classList.contains('o')&&f.pl)?f.pl+'pt':'';
+    el.classList.toggle('l',f.al==='l');
+    el.style.paddingLeft=((el.classList.contains('o')||f.al==='l')&&f.pl)?Math.max(0,f.pl/lz-0.08).toFixed(4)+'em':'';  /* ช่องไฟเป็นสัดส่วนของตัวอักษร: 2 เคาะ ย่อ/ขยายตามฟอนต์ */
   });
   document.querySelectorAll('#pages .cb,#pages .pk').forEach(el=>{
     const m=fmap[el.dataset.id];if(!m)return;

@@ -428,6 +428,11 @@ def build_fields(lines, pref):
             fld = {'li': li, 'id': fid, 'type': 'text', 'label': labtxt, 'key': key, 'sec': sec}
             if style[:2] in ('d:', 'o:'): fld['def'] = style[2:]; sg[2] = style[0]
             fld.update(meta)
+            if L.strip() in ('เรียน', 'เสนอ', 'เรื่อง', 'เขียนที่') and style[:1] in ('d', 'u'):
+                raw = ''
+                for jj in range(k - 1, -1, -1):
+                    if S(jj)[0] == 't' and norm(S(jj)[1]): raw = S(jj)[1]; break
+                fld['al'] = 'l'; fld['pl'] = round(max(0, 2 - (len(raw) - len(raw.rstrip(' ')))) * 3.456, 1)
             fields.append(fld); k += 1; continue
         if sg[0] == 'x':
             meta = sg.pop(4) if len(sg) > 4 and isinstance(sg[4], dict) else {}
