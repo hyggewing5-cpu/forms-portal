@@ -16,6 +16,14 @@ body{margin:0;background:#e9eef0;color:var(--ink);font-family:'TH Sarabun New','
 .wrap{display:flex;gap:24px;align-items:flex-start;padding:20px;justify-content:center}
 .panel{width:390px;flex:none;background:#fff;border:1px solid var(--line);border-radius:16px;padding:20px;position:sticky;top:20px;max-height:calc(100vh - 40px);overflow:auto;font-size:16px}
 .panel h1{margin:6px 0 10px;font-size:20px}
+.panel label{position:relative}
+.adm{position:absolute;right:0;top:-2px;display:flex;align-items:center;gap:3px;font-size:12px;color:#b3261e;font-weight:700;background:#fff;padding-left:4px}
+.panel .adm input{min-height:0;width:14px;height:14px;padding:0}
+.panel label.ishid{opacity:.55}
+.panel label.hint{margin-top:12px;color:var(--brand)}
+.admbox{margin-top:16px;padding:12px;border:1px dashed #b3261e;border-radius:12px;font-size:14px}
+.admbox textarea{width:100%;font:12px/1.4 monospace;border:1px solid #c5d3d7;border-radius:8px;padding:8px;margin-top:6px;resize:vertical}
+.admbox .btn{margin-top:8px;padding:8px}
 .panel .sub{font-weight:700;font-size:14px;color:var(--brand);border-bottom:1px solid var(--line);padding:8px 0 2px;margin-top:6px}
 .back{font-size:14px;color:var(--brand);text-decoration:none}.back:hover{text-decoration:underline}
 .panel fieldset{border:0;border-top:1px solid var(--line);margin:14px 0 0;padding:12px 0 0}
@@ -86,6 +94,13 @@ const SAMPLE=Object.assign({pron:'ดิฉัน',shortMonth:true},CFG.defaults
 const KEYORDER=['name','pos','unit','docdate','writtenat','reason','illness','start','end','days','birth','place','prov','go','back'];
 const KEYLABEL={name:'ชื่อ-สกุล',pos:'ตำแหน่ง',unit:'สังกัด',docdate:'วันที่เขียน',writtenat:'เขียนที่',reason:'เหตุผลการลา',illness:'ป่วยเป็น',start:'ตั้งแต่วันที่',end:'ถึงวันที่',days:'จำนวนวัน',birth:'วันที่คลอดบุตร',place:'สถานที่ที่จะไป',prov:'จังหวัด',go:'วันที่ออกเดินทาง',back:'วันที่กลับ'};
 let cur=0, vals={...SAMPLE}, dirty={}, FONT_OK=false;
+const ADMIN=new URLSearchParams(location.search).get('admin')==='1';   /* โหมดผู้ดูแล: ?admin=1 */
+const adminHidden=JSON.parse(JSON.stringify(CFG.hidden||{}));
+if(ADMIN){try{const d=JSON.parse(localStorage.getItem('adminHiddenDraft')||'null');if(d)Object.assign(adminHidden,d)}catch(e){}}  /* จำค่าที่ติ๊กไว้ในเครื่องนี้ ข้ามฟอร์มได้ */
+function saveDraft(){try{localStorage.setItem('adminHiddenDraft',JSON.stringify(adminHidden))}catch(e){}}
+let showAll=false;
+function adminText(){const rows=Object.entries(adminHidden).filter(([s,a])=>a.length).map(([s,a])=>'    '+JSON.stringify(s)+': '+JSON.stringify(a));
+  return rows.length?'hidden: {\n'+rows.join(',\n')+'\n  },':'hidden: {},';}
 const REM=['name','pos','pron'];
 try{const p=JSON.parse(localStorage.getItem('formPrefs')||'null');if(p){Object.assign(vals,p);vals.remember=true}}catch(e){}
 if(!vals.docdate)vals.docdate=new Date().toLocaleDateString('sv-SE');
@@ -229,7 +244,16 @@ function input(f,i,labelText){
     if(k==='days')dirty.days=true;if(k==='go')dirty.go=true;if(k==='back')dirty.back=true;
     fill();syncAuto();savePrefs();
   });
-  inp.dataset.k=k;return wrap;
+  inp.dataset.k=k;
+  if(ADMIN){const slug=FORMS[cur].slug,adm=document.createElement('span');adm.className='adm';
+    const c=document.createElement('input');c.type='checkbox';c.checked=(adminHidden[slug]||[]).includes(f.id);
+    adm.append(c,document.createTextNode('ซ่อน'));
+    adm.addEventListener('click',e=>e.stopPropagation());
+    c.onchange=()=>{const a=adminHidden[slug]=adminHidden[slug]||[];const ix=a.indexOf(f.id);
+      if(c.checked&&ix<0)a.push(f.id);if(!c.checked&&ix>=0)a.splice(ix,1);
+      wrap.classList.toggle('ishid',c.checked);saveDraft();const ta=$('admText');if(ta)ta.value=adminText()};
+    wrap.classList.toggle('ishid',c.checked);wrap.append(adm)}
+  return wrap;
 }
 function syncAuto(){ // อัปเดตช่องที่คำนวณให้อัตโนมัติ
   document.querySelectorAll('#fields input').forEach(i=>{
@@ -238,6 +262,9 @@ function syncAuto(){ // อัปเดตช่องที่คำนวณ�
 }
 function buildPanel(){
   const F=FORMS[cur],box=$('fields');box.innerHTML='';
+  const hset=new Set((CFG.hidden||{})[F.slug]||[]);
+  const isH=f=>!ADMIN&&!showAll&&(hset.has(f.id)||(CFG.hideOfficerSection&&f.sec===1));
+  const nHidden=F.fields.filter(f=>!ADMIN&&(hset.has(f.id)||(CFG.hideOfficerSection&&f.sec===1))).length;
   const mk=(title)=>{const fs=document.createElement('fieldset'),lg=document.createElement('legend'),g=document.createElement('div');lg.textContent=title;g.className='g';fs.append(lg,g);box.append(fs);return g};
   const main=mk('ข้อมูลหลัก');
   const pr=document.createElement('label');pr.textContent='สรรพนาม';
@@ -249,17 +276,28 @@ function buildPanel(){
   rmc.onchange=()=>{vals.remember=rmc.checked;savePrefs()};rm.append(rmc,document.createTextNode('จำชื่อ-ตำแหน่งไว้ในเครื่องนี้ (ไม่ส่งไปเซิร์ฟเวอร์)'));main.append(rm);
   const seen=new Set(),byKey={};
   F.fields.forEach((f,i)=>{if(f.key&&!byKey[f.key])byKey[f.key]=[f,i]});
-  KEYORDER.forEach(k=>{if(byKey[k]){const [f,i]=byKey[k];main.append(input({...f,label:KEYLABEL[k]},i,KEYLABEL[k]));seen.add(k)}});
+  KEYORDER.forEach(k=>{if(byKey[k]&&!isH(byKey[k][0])){const [f,i]=byKey[k];main.append(input({...f,label:KEYLABEL[k]},i,KEYLABEL[k]));seen.add(k)}});
   const a=[],b=[];
   const seenK=new Set();
-  F.fields.forEach((f,i)=>{if(f.key){if(KEYORDER.includes(f.key)||seenK.has(f.key))return;seenK.add(f.key)}(f.sec?b:a).push([f,i])});
+  F.fields.forEach((f,i)=>{if(f.key){if(KEYORDER.includes(f.key)||seenK.has(f.key))return;seenK.add(f.key)}if(isH(f))return;(f.sec?b:a).push([f,i])});
   const fillG=(g,arr)=>{let last=null;arr.forEach(([f,i])=>{if(f.grp&&f.grp!==last){const h=document.createElement('div');h.className='full sub';h.textContent=f.grp;g.append(h)}last=f.grp;g.append(input(f,i,f.label))})};
   if(a.length){const g=mk('ข้อมูลอื่นในแบบฟอร์ม');fillG(g,a)}
   if(b.length){const g=mk('ส่วนเจ้าหน้าที่ / ผู้บังคับบัญชา (เว้นว่างไว้ถ้าจะเซ็นด้วยมือ)');fillG(g,b)}
+  if(nHidden||showAll&&!ADMIN){const h=document.createElement('label');h.className='ck hint';const hc=document.createElement('input');hc.type='checkbox';hc.checked=showAll;
+    hc.onchange=()=>{showAll=hc.checked;buildPanel();fill()};
+    h.append(hc,document.createTextNode(showAll?'แสดงช่องที่ซ่อนไว้ด้วย':'มีช่องที่ซ่อนไว้ '+nHidden+' ช่อง (ไม่ต้องกรอก) — ติ๊กเพื่อแสดงทั้งหมด'));box.append(h)}
+  if(ADMIN){const w=document.createElement('div');w.className='admbox';
+    w.innerHTML='<b>โหมดผู้ดูแล</b><p>ติ๊ก "ซ่อน" ที่ช่องที่ไม่ต้องให้ผู้ใช้กรอก (ช่องที่ซ่อนยังพิมพ์เป็นเส้นว่างบนแบบฟอร์ม) แล้วคัดลอกข้อความด้านล่างไปแทนบรรทัด <code>hidden</code> ในไฟล์ <code>config.js</code> (ข้อความรวมทุกฟอร์มที่ติ๊กไว้ในเครื่องนี้ ตั้งหลายฟอร์มต่อเนื่องกันได้)</p>';
+    const ta=document.createElement('textarea');ta.id='admText';ta.readOnly=true;ta.rows=8;ta.value=adminText();
+    const bt=document.createElement('button');bt.type='button';bt.className='btn';bt.textContent='คัดลอกข้อความตั้งค่า';
+    bt.onclick=()=>{ta.select();try{navigator.clipboard.writeText(ta.value)}catch(e){document.execCommand('copy')};bt.textContent='คัดลอกแล้ว';setTimeout(()=>bt.textContent='คัดลอกข้อความตั้งค่า',1500)};
+    const cl=document.createElement('button');cl.type='button';cl.className='btn';cl.style.background='#fff';cl.style.color='#b3261e';cl.style.border='1px solid #b3261e';cl.textContent='ล้างค่าที่ติ๊กไว้ในเครื่องนี้ (กลับไปใช้ค่าใน config.js)';
+    cl.onclick=()=>{try{localStorage.removeItem('adminHiddenDraft')}catch(e){}location.reload()};
+    w.append(ta,bt,cl);box.append(w)}
 }
 function show(i){cur=i;dirty={};detectFont(FORMS[i].font);buildPanel();buildSheet();$('formSel').value=i;
   document.title=FORMS[i].title+' | '+(CFG.title||'แบบฟอร์มออนไลน์');
-  try{history.replaceState(null,'','?f='+encodeURIComponent(FORMS[i].slug))}catch(e){}}
+  try{history.replaceState(null,'','?f='+encodeURIComponent(FORMS[i].slug)+(ADMIN?'&admin=1':''))}catch(e){}}
 FORMS.forEach((f,i)=>$('formSel').add(new Option(f.title,i)));
 $('formSel').onchange=e=>show(+e.target.value);
 $('print').onclick=()=>window.print();
